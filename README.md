@@ -68,6 +68,16 @@ keypad Enter all work). SW[9:7] are not used.
 | LEDR[8] / LEDR[9] | LOSE / WIN |
 | VGA | Name of the current state (HOME, GAME 1-5, WIN, LOSE); game 4 shows the maze. HOME shows "PRESS ENTER TO BEGIN", the 1/2/3 hint and the chosen difficulty (EASY 3 MINUTES / MEDIUM 2 MINUTES / HARD 1 MINUTE). WIN / LOSE show "PRESS R TO RESTART". Game 1 shows the number to convert |
 
+## Sound (audio-out jack)
+Plug speakers or headphones into the green line-out jack. All sounds are made in hardware (no sound files).
+| Event | Sound |
+|---|---|
+| Every timer count (once a second) | Short high "tick" of a time bomb |
+| Beat a minigame (1-5) | About 2 second bright "correct answer" chime (G - C - E) |
+| WIN | About 4 second winning jingle (rising notes, then a held chord) |
+| LOSE | About 2.5 second explosion (noise burst fading out, with a low thump) |
+Priority: explosion / win cut off any tick or chime. Change loudness with `VOL_SHIFT` in `bomb_sounds.v` (0 = loudest, each +1 halves it).
+
 ## Files
 | File | What it does | Owner |
 |---|---|---|
@@ -75,6 +85,9 @@ keypad Enter all work). SW[9:7] are not used.
 | `main_game_fsm.v` | Main state machine (HOME, GAME1-5, WIN, LOSE) | Teammate A |
 | `key_pulse.v` | Turns a button press into a one-clock-cycle pulse | Teammate A |
 | `keyboard_input.v` | Reads the PS/2 keyboard: one-cycle pulses for Enter, R, 1, 2, 3 and the arrow keys | Teammate A |
+| `bomb_audio.v` | Sound wrapper: turns timer ticks, solved games, WIN and LOSE into sound events and feeds the audio codec | Both |
+| `bomb_sounds.v` | Sound synthesizer (tick, chime, win jingle, explosion), one sample at a time | Both |
+| `Audio_Controller/`, `avconf/` | Course audio IP and codec (I2C) setup | Course |
 | `game4_maze.v` | Game 4: maze walls, cube movement, exit detection | Teammate A |
 | `PS2_Controller/` | Course PS/2 IP core (3 files), used by `keyboard_input.v` | Course |
 | `game1_binary.v` | Game 1: random number 1-100, checks the switches against it | Teammate A |

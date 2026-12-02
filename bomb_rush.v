@@ -36,7 +36,9 @@
 
 module bomb_rush (CLOCK_50, SW, KEY, LEDR, HEX0, HEX1, HEX2, HEX3, HEX4, HEX5,
                   VGA_R, VGA_G, VGA_B, VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK,
-                  PS2_CLK, PS2_DAT);
+                  PS2_CLK, PS2_DAT,
+                  AUD_ADCDAT, AUD_BCLK, AUD_ADCLRCK, AUD_DACLRCK, AUD_XCK, AUD_DACDAT,
+                  FPGA_I2C_SCLK, FPGA_I2C_SDAT);
     parameter CLK_PER_SEC = 50_000_000;
 
     input        CLOCK_50;
@@ -47,6 +49,11 @@ module bomb_rush (CLOCK_50, SW, KEY, LEDR, HEX0, HEX1, HEX2, HEX3, HEX4, HEX5,
     output [7:0] VGA_R, VGA_G, VGA_B;
     output       VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK;
     inout        PS2_CLK, PS2_DAT;       // PS/2 keyboard
+    input        AUD_ADCDAT;             // audio codec
+    inout        AUD_BCLK, AUD_ADCLRCK, AUD_DACLRCK;
+    output       AUD_XCK, AUD_DACDAT;
+    output       FPGA_I2C_SCLK;          // codec setup (I2C)
+    inout        FPGA_I2C_SDAT;
 
     wire clock  = CLOCK_50;
     wire resetn = KEY[0];
@@ -133,8 +140,9 @@ module bomb_rush (CLOCK_50, SW, KEY, LEDR, HEX0, HEX1, HEX2, HEX3, HEX4, HEX5,
 
     // ---------------- countdown timer ----------------
     wire [3:0] t_min, t_tens, t_ones;
+    wire       sec_tick;
     countdown_timer #(CLK_PER_SEC) TMR (clock, resetn, timer_load, timer_run, difficulty,
-                                        t_min, t_tens, t_ones, time_up);
+                                        t_min, t_tens, t_ones, time_up, sec_tick);
 
     // ---------------- HEX displays ----------------
     // In HOME show the selected difficulty (M:00); otherwise show the timer.
@@ -171,26 +179,12 @@ module bomb_rush (CLOCK_50, SW, KEY, LEDR, HEX0, HEX1, HEX2, HEX3, HEX4, HEX5,
         end
     end
 
-    // HEX0: extra info for the current game (works even without a VGA monitor)
-    reg [3:0] d_info;
-    always @(*) begin
-        if (active[1] && g2_phase == 3'd1) begin       // game 2: the digit being flashed
-            d_info = {2'b00, g2_digit};
-        end else if (active[2]) begin                  // game 3: hits so far
-            d_info = {2'b00, g3_hits};
-        end else if (active[4]) begin                  // game 5: guesses so far (shows 9 for 9+)
-            d_info = (g5_tries > 4'd9) ? 4'd9 : g5_tries;
-        end else begin
-            d_info = 4'hF;
-        end
-    end
-
     seg7 H5 (d_game, HEX5);
     seg7 H4 (4'hF,   HEX4);
-    seg7 H3 (d_min,  HEX3);
-    seg7 H2 (d_tens, HEX2);
-    seg7 H1 (d_ones, HEX1);
-    seg7 H0 (d_info, HEX0);
+    seg7 H3 (4'hF,   HEX3);
+    seg7 H2 (d_min,  HEX2);
+    seg7 H1 (d_tens, HEX1);
+    seg7 H0 (d_ones, HEX0);
 
     // ---------------- LED outputs ----------------
     assign LEDR[0] = (games_done > 3'd0);
@@ -198,9 +192,7 @@ module bomb_rush (CLOCK_50, SW, KEY, LEDR, HEX0, HEX1, HEX2, HEX3, HEX4, HEX5,
     assign LEDR[2] = (games_done > 3'd2);
     assign LEDR[3] = (games_done > 3'd3);
     assign LEDR[4] = (games_done > 3'd4);
-    assign LEDR[6] = active[4] && (g5_hint == 2'd1);  // game 5: go higher
-    assign LEDR[5] = active[4] && (g5_hint == 2'd2);  // game 5: go lower
-    assign LEDR[7] = timer_run;
+    assign LEDR[7:5] = 3'b0;
     assign LEDR[8] = lose;
     assign LEDR[9] = win;
 
@@ -228,4 +220,8 @@ module bomb_rush (CLOCK_50, SW, KEY, LEDR, HEX0, HEX1, HEX2, HEX3, HEX4, HEX5,
     vga_display VD (clock, resetn, screen, active[0], g1_target, difficulty, g4_x, g4_y,
                     g2_vis, g3_vis, g5_vis,
                     VGA_R, VGA_G, VGA_B, VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK);
+    // ---------------- sound ----------------
+    bomb_audio SND (clock, resetn, sec_tick, games_done, win, lose,
+                    AUD_ADCDAT, AUD_BCLK, AUD_ADCLRCK, AUD_DACLRCK, AUD_XCK, AUD_DACDAT,
+                    FPGA_I2C_SCLK, FPGA_I2C_SDAT);
 endmodule

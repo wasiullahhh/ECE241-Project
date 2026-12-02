@@ -4,7 +4,7 @@
 //   vga_screen  : scans the 160x120 screen and works out the colour of each pixel.
 //
 // Screens (all text is drawn with the 5x7 font; "big" = 3x3 pixels per font pixel, "small" = 1x1):
-//   HOME  : big "HOME", small "PRESS ENTER TO BEGIN", small "PRESS 1 2 3: DIFFICULTY",
+//   HOME  : big "BOMB RUSH", small "PRESS ENTER TO BEGIN", small "PRESS 1 2 3: DIFFICULTY",
 //           then the selected difficulty in big letters (EASY / MEDIUM / HARD, green / yellow / red)
 //           with its time in small letters under it (3 MINUTES / 2 MINUTES / 1 MINUTE).
 //   GAME 1: big "GAME 1:", small "CONVERT TO BINARY", and the decimal number (1-100) in big white.
@@ -16,7 +16,7 @@
 // and black_160_9.mif in the project, plus vga_games.v.
 // ============================================================================
 
-// screen: 0 = "HOME", 1..5 = "GAME 1".."GAME 5", 6 = "WIN", 7 = "LOSE"
+// screen: 0 = "BOMB RUSH" (home), 1..5 = "GAME 1".."GAME 5", 6 = "WIN", 7 = "LOSE"
 module vga_display (clock, resetn, screen, show_number, game_number, difficulty, maze_x, maze_y,
                     g2_vis, g3_vis, g5_vis,
                     VGA_R, VGA_G, VGA_B, VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK);
@@ -64,7 +64,7 @@ endmodule
 // Colours are 9-bit {R[2:0], G[2:0], B[2:0]}.
 //
 // Three kinds of text:
-//   title  (big)   : HOME / GAME n / GAME 1: / WIN / LOSE
+//   title  (big)   : BOMB RUSH / GAME n / GAME 1: / WIN / LOSE
 //   row 2  (big)   : the number (game 1) or the difficulty word (HOME)
 //   small lines    : the messages M_xxx below, picked by which row the scan is on
 // ============================================================================
@@ -132,7 +132,7 @@ module vga_screen (clock, resetn, screen, show_num, num, diff, mx_cube, my_cube,
         else sx <= sx + 1'b1;
 
     // ---- title (big) ----
-    wire [3:0] len = (screen == 3'd0) ? 4'd4 :          // HOME
+    wire [3:0] len = (screen == 3'd0) ? 4'd9 :          // BOMB RUSH (home screen)
                      (screen == 3'd6) ? 4'd3 :          // WIN
                      (screen == 3'd7) ? 4'd4 :          // LOSE
                      show_num         ? 4'd7 : 4'd6;    // "GAME 1:" (with colon) : GAME n
@@ -145,7 +145,7 @@ module vga_screen (clock, resetn, screen, show_num, num, diff, mx_cube, my_cube,
     wire in_x = (sx >= x0) && (dx < width);
     wire in_y = (sy >= ty0) && (dy < 7'd21);
 
-    wire [2:0] ci  = dx[6:4];                           // which character
+    wire [3:0] ci  = dx[7:4];                           // which character
     wire [3:0] cx  = dx[3:0];                           // pixel inside the 16-pixel cell
     wire [2:0] col = cx / 3;                            // font column 0..4 (5 = gap)
     wire [2:0] row = dy / 3;                            // font row 0..6
@@ -367,30 +367,33 @@ module vga_screen (clock, resetn, screen, show_num, num, diff, mx_cube, my_cube,
 
     function [5:0] char_at;
         input [2:0] scr;
-        input [2:0] idx;
+        input [3:0] idx;
         begin
             case (scr)
-                3'd0: case (idx)                      // HOME
-                          3'd0: char_at = 5'd1;  3'd1: char_at = 5'd2;
-                          3'd2: char_at = 5'd3;  3'd3: char_at = 5'd4;
-                          default: char_at = 5'd0;
+                3'd0: case (idx)                      // "BOMB RUSH" (home screen)
+                          4'd0: char_at = 6'd26; 4'd1: char_at = 6'd2;
+                          4'd2: char_at = 6'd3;  4'd3: char_at = 6'd26;
+                          4'd4: char_at = 6'd0;  4'd5: char_at = 6'd24;
+                          4'd6: char_at = 6'd31; 4'd7: char_at = 6'd11;
+                          4'd8: char_at = 6'd1;
+                          default: char_at = 6'd0;
                       endcase
                 3'd6: case (idx)                      // WIN
-                          3'd0: char_at = 5'd7;  3'd1: char_at = 5'd8;
-                          3'd2: char_at = 5'd9;
+                          4'd0: char_at = 5'd7;  4'd1: char_at = 5'd8;
+                          4'd2: char_at = 5'd9;
                           default: char_at = 5'd0;
                       endcase
                 3'd7: case (idx)                      // LOSE
-                          3'd0: char_at = 5'd10; 3'd1: char_at = 5'd2;
-                          3'd2: char_at = 5'd11; 3'd3: char_at = 5'd4;
+                          4'd0: char_at = 5'd10; 4'd1: char_at = 5'd2;
+                          4'd2: char_at = 5'd11; 4'd3: char_at = 5'd4;
                           default: char_at = 5'd0;
                       endcase
                 default: case (idx)                   // GAME n  (n = screen code 1..5)
-                          3'd0: char_at = 5'd5;  3'd1: char_at = 5'd6;
-                          3'd2: char_at = 5'd3;  3'd3: char_at = 5'd4;
-                          3'd4: char_at = 5'd0;
-                          3'd5: char_at = 5'd11 + {2'b00, scr};   // 12..16
-                          3'd6: char_at = 5'd28;                  // ':' (only drawn when show_num)
+                          4'd0: char_at = 5'd5;  4'd1: char_at = 5'd6;
+                          4'd2: char_at = 5'd3;  4'd3: char_at = 5'd4;
+                          4'd4: char_at = 5'd0;
+                          4'd5: char_at = 5'd11 + {2'b00, scr};   // 12..16
+                          4'd6: char_at = 5'd28;                  // ':' (only drawn when show_num)
                           default: char_at = 5'd0;
                       endcase
             endcase

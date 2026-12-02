@@ -3,17 +3,19 @@
 // Counts down once per second while run = 1, stops at 0:00. time_up is high whenever the count is 0.
 // difficulty: 01 -> 1 min, 10 -> 2 min, 11 -> 3 min, 00 -> 1 min.
 // ============================================================================
-module countdown_timer (clock, resetn, load, run, difficulty, minutes, sec_tens, sec_ones, time_up);
+module countdown_timer (clock, resetn, load, run, difficulty, minutes, sec_tens, sec_ones, time_up, sec_tick);
     parameter CLK_PER_SEC = 50_000_000;
 
     input        clock, resetn, load, run;
     input  [1:0] difficulty;
     output reg [3:0] minutes, sec_tens, sec_ones;
     output       time_up;
+    output       sec_tick;      // 1 clock pulse each time the timer counts (used for the bomb tick sound)
 
     // one-second tick generator (restarts at the beginning of each game)
     reg [31:0] cnt;
     wire tick = run & (cnt == CLK_PER_SEC - 1);
+    assign sec_tick = tick;
 
     always @(posedge clock) begin
         if (!resetn || load || !run || tick) begin
